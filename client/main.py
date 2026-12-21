@@ -1,4 +1,4 @@
-"""TQchat Flet 客户端入口。
+"""TQchat Flet 客户端入口（适配 Flet 1.x）。
 
 运行: flet run client  或  python main.py
 打包: flet build apk
@@ -23,6 +23,10 @@ STATUS_ICON = {
 }
 
 
+def pad(horizontal=0, vertical=0):
+    return ft.Padding(left=horizontal, right=horizontal, top=vertical, bottom=vertical)
+
+
 class App:
     def __init__(self, page: ft.Page):
         self.page = page
@@ -34,11 +38,15 @@ class App:
         self.contacts: list[dict] = []
         self._input_field: ft.TextField | None = None
         self._state_chip: ft.Text | None = None
+        self._msg_list: ft.ListView | None = None
 
         page.title = "TQchat"
         page.theme_mode = ft.ThemeMode.LIGHT
-        page.window.width = 420
-        page.window.height = 760
+
+    def show(self, body: ft.Control):
+        """切换主界面（单页应用，直接替换内容）。"""
+        self.page.controls = [body]
+        self.page.update()
 
     # ---------- 登录页 ----------
     def login_view(self):
@@ -58,30 +66,30 @@ class App:
                 self.page.update()
                 return
             self.start_connection()
-            self.page.go("/contacts")
+            await self.refresh_and_rebuild()
 
         def on_submit(_):
             self.page.run_task(do_login)
 
         password.on_submit = on_submit
 
-        return ft.View(
-            "/login",
+        return ft.Column(
             [
                 ft.Container(height=60),
                 ft.Icon(ft.Icons.CHAT_BUBBLE_OUTLINE, size=64, color=ft.Colors.BLUE_400),
                 ft.Text("TQchat", size=28, weight=ft.FontWeight.BOLD),
                 ft.Container(height=30),
-                ft.Container(server, padding=ft.symmetric(horizontal=30)),
-                ft.Container(username, padding=ft.symmetric(horizontal=30)),
-                ft.Container(password, padding=ft.symmetric(horizontal=30)),
+                ft.Container(server, padding=pad(horizontal=30)),
+                ft.Container(username, padding=pad(horizontal=30)),
+                ft.Container(password, padding=pad(horizontal=30)),
                 ft.Container(
                     ft.FilledButton("登 录", width=360, height=44, on_click=do_login),
-                    padding=ft.symmetric(horizontal=30, vertical=10),
+                    padding=pad(horizontal=30, vertical=10),
                 ),
                 error,
             ],
-            horizontal_alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            expand=True,
         )
 
     # ---------- 通讯录 ----------
@@ -101,7 +109,7 @@ class App:
             badge = ft.Container(
                 ft.Text(str(unread), size=11, color=ft.Colors.WHITE),
                 bgcolor=ft.Colors.RED_400, border_radius=10,
-                padding=ft.symmetric(horizontal=6, vertical=1),
+                padding=pad(horizontal=6, vertical=1),
                 visible=unread > 0,
             )
             return ft.ListTile(
@@ -121,7 +129,7 @@ class App:
         for u in sorted(self.contacts, key=lambda x: x["username"]):
             items.append(build_tile(u))
 
-        return ft.View("/contacts", [ft.Column(items, scroll=ft.ScrollMode.AUTO, expand=True)], padding=10)
+        return ft.Column(items, scroll=ft.ScrollMode.AUTO, expand=True)
 
     async def do_logout(self, _=None):
         if self.conn:
@@ -129,16 +137,14 @@ class App:
             self.conn = None
         await self.api.logout()
         self.store = Store()
-        self.page.go("/login")
+        self.show(self.login_view())
 
     async def refresh_and_rebuild(self, _=None):
         try:
             await self.refresh_contacts()
-        except Exception:
-            pass
-        self.page.views.clear()
-        self.page.views.append(self.contacts_view())
-        self.page.update()
+        except Exception as e:
+            print("refresh contacts failed:", e)
+        self.show(self.contacts_view())
 
     # ---------- 聊天页 ----------
     async def open_chat(self, peer: dict):
@@ -155,43 +161,30 @@ class App:
                 await self.conn.mark_read(self.current_conv)
             except Exception:
                 pass
-        self.page.views.clear()
-        self.page.views.append(self.contacts_view())
-        self.page.views.append(self.chat_view())
-        self.page.update()
-        self.render_messages()
 
-    def chat_view(self):
-        state_chip = ft.Text("", size=12, color=ft.Colors.GREY_500)
-        self._state_chip = state_chip
-
-        input_field = ft.TextField(
+        self._state_chip = ft.Text("", size=12, color=ft.Colors.GREY_500)
+        self._input_field = ft.TextField(
             hint_text="输入消息…", expand=True, border_radius=20,
             on_submit=lambda _: self.page.run_task(self.send_current),
         )
-        self._input_field = input_field
+        self._msg_list = ft.ListView(expand=True, spacing=8, padding=pad(horizontal=10))
 
-        return ft.View(
-            f"/chat/{self.current_peer['id']}",
-            [
-                ft.Row([
-                    ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda _: self.page.run_task(self.back_to_contacts)),
-                    ft.Text(self.current_peer["display_name"], size=18, weight=ft.FontWeight.BOLD, expand=True),
-                    state_chip,
-                ]),
-                ft.Container(height=4),
-                ft.ListView(expand=True, spacing=8, padding=10),
-                ft.Row([
-                    input_field,
-                    ft.IconButton(ft.Icons.SEND, icon_color=ft.Colors.BLUE_400,
-                                  on_click=lambda _: self.page.run_task(self.send_current)),
-                ]),
-            ],
-            padding=10,
-        )
-
-    def msg_list(self) -> ft.ListView:
-        return self.page.views[-1].controls[2]
+        body = ft.Column([
+            ft.Row([
+                ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda _: self.page.run_task(self.back_to_contacts)),
+                ft.Text(peer["display_name"], size=18, weight=ft.FontWeight.BOLD, expand=True),
+                self._state_chip,
+            ]),
+            ft.Container(height=4),
+            self._msg_list,
+            ft.Row([
+                self._input_field,
+                ft.IconButton(ft.Icons.SEND, icon_color=ft.Colors.BLUE_400,
+                              on_click=lambda _: self.page.run_task(self.send_current)),
+            ]),
+        ], expand=True, spacing=6)
+        self.show(body)
+        self.render_messages()
 
     def build_bubble(self, m: dict) -> ft.Control:
         mine = (m["sender_id"] == self.api.user_id) or (m["msg_id"] is None)
@@ -203,9 +196,9 @@ class App:
                 ft.Container(width=40),
                 ft.Container(
                     ft.Container(ft.Text(m["content"], size=15, selectable=True),
-                                 bgcolor=ft.Colors.BLUE_50, border_radius=12, padding=10),
+                                 bgcolor=ft.Colors.BLUE_50, border_radius=12, padding=pad(horizontal=10, vertical=8)),
                     expand=True,
-                    alignment=ft.alignment.center_right,
+                    alignment=ft.Alignment.CENTER_RIGHT,
                 ),
                 status_icon,
             ])
@@ -215,17 +208,14 @@ class App:
             ft.Container(width=6),
             ft.Container(
                 ft.Container(ft.Text(m["content"], size=15, selectable=True),
-                             bgcolor=ft.Colors.GREY_100, border_radius=12, padding=10),
+                             bgcolor=ft.Colors.GREY_100, border_radius=12, padding=pad(horizontal=10, vertical=8)),
             ),
         ])
 
     def render_messages(self):
-        if not self.current_conv or not self.page.views:
+        if not self.current_conv or not self._msg_list:
             return
-        try:
-            lst = self.msg_list()
-        except (IndexError, AttributeError):
-            return
+        lst = self._msg_list
         lst.controls.clear()
         for m in self.store.messages(self.current_conv):
             lst.controls.append(self.build_bubble(m))
@@ -250,11 +240,12 @@ class App:
         try:
             await self.conn.send_text(self.current_conv, text, client_msg_id=cmid)
         except Exception:
-            self.render_messages()  # 连接失败，重连后由服务端兜底（未 ack 的消息其实未入库，需重发；MVP 保持简单）
+            self.render_messages()
 
     async def back_to_contacts(self, _=None):
         self.current_conv = None
         self.current_peer = None
+        self._msg_list = None
         await self.refresh_and_rebuild()
 
     # ---------- 网络回调（连接任务异步上下文） ----------
@@ -270,15 +261,14 @@ class App:
         is_current = conv_key == self.current_conv
         if not is_current:
             self.store.unread[conv_key] = self.store.unread.get(conv_key, 0) + 1
-        # 通讯录页需要刷新未读角标
-        if self.page.views and getattr(self.page.views[0], "route", "") == "/contacts":
-            self.page.views.clear()
-            self.page.views.append(self.contacts_view())
-            self.page.update()
         if is_current:
             self.render_messages()
             if self.conn:
                 asyncio.create_task(self.conn.mark_read(conv_key))
+        else:
+            # 在通讯录页时刷新未读角标
+            if self._msg_list is None:
+                self.show(self.contacts_view())
 
     def on_ack(self, msg: dict):
         """发送回执：发送中 → 已发送。"""
@@ -303,22 +293,8 @@ class App:
 
 def main(page: ft.Page):
     app = App(page)
-
-    def route_change(_):
-        page.views.clear()
-        if not app.api.token:
-            page.views.append(app.login_view())
-        elif page.route == "/contacts":
-            page.views.append(app.contacts_view())
-        page.update()
-
-    def view_pop(_):
-        page.run_task(app.back_to_contacts)
-
-    page.on_route_change = route_change
-    page.on_view_pop = view_pop
-    page.go("/login")
+    app.show(app.login_view())
 
 
 if __name__ == "__main__":
-    ft.app(main)
+    ft.run(main)
