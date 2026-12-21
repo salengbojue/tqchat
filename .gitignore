@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 数据库与本地状态
+*.db
+*.sqlite3
+.tqchat_lastseq.json
+.tqchat_client.json
+
+# Flet/Flutter 构建产物
+build/
+.flutter-plugins*
+
+# IDE
+.idea/
+.vscode/
+
+# 环境变量
+.env

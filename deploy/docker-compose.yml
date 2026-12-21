@@ -1,0 +1,49 @@
+version: "3.8"
+
+# TQchat 生产部署编排：MySQL + Redis + 服务端
+# 用法: docker compose up -d
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-tqchat-root-CHANGE-ME}
+      MYSQL_DATABASE: tqchat
+      MYSQL_USER: tqchat
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-tqchat-CHANGE-ME}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  server:
+    build: ../server
+    ports:
+      - "8000:8000"
+    environment:
+      # 建表用 utf8mb4
+      TQCHAT_DATABASE_URL: "mysql+aiomysql://tqchat:${MYSQL_PASSWORD:-tqchat-CHANGE-ME}@mysql:3306/tqchat?charset=utf8mb4"
+      TQCHAT_REDIS_URL: "redis://redis:6379/0"
+      TQCHAT_JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-string}
+      TQCHAT_HOST: 0.0.0.0
+      TQCHAT_PORT: "8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  mysql_data:
+  redis_data:

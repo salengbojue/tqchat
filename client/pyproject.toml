@@ -1,0 +1,20 @@
+[project]
+name = "tqchat-client"
+version = "0.1.0"
+description = "TQchat 即时通讯客户端（Flet）"
+requires-python = ">=3.10"
+
+[tool.flet]
+org = "com.tqchat"
+product = "TQchat"
+company = "TQchat"
+
+# Android 打包配置
+[tool.flet.android]
+# 长连接与本地通知所需权限
+permissions = ["INTERNET", "ACCESS_NETWORK_STATE", "POST_NOTIFICATIONS", "FOREGROUND_SERVICE", "RECORD_AUDIO", "CAMERA"]
+
+[tool.flet.android.feature]
+# 二期通话需要
+android.hardware.camera = false
+android.hardware.microphone = false
