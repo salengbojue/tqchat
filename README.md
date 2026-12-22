@@ -78,27 +78,38 @@ IPA 必须 macOS + Xcode 构建（Apple 限制，Windows 无法绕过）。
 - **媒体消息同样走可靠性协议**（client_msg_id 去重 + seq 离线补推）
 - **新消息通知**：前台 SnackBar 横幅（非当前会话），通讯录未读角标
 
+## 阶段 3 功能：音视频通话（WebRTC）
+
+- 单聊内点击 📞（语音）或 📹（视频）发起通话；来电全屏振铃页可接听/拒接
+- 信令走主 WebSocket：`call.invite/accept/reject/cancel/hangup` + SDP/ICE 中继（`server/app/calls.py`）
+- 忙线检测（已在通话中收到新呼叫自动返回 busy）、振铃 45s 超时、通话中掉线自动挂断通知对端
+- 媒体引擎为自建 Flet 扩展 `client/webrtc_ext/`（Python 控件 + Dart 桥接 `flutter_webrtc`）：
+  通话中支持静音、切换前后摄像头；视频通话本地画中画 + 远端全屏
+- NAT 打洞：默认公共 STUN；严格 NAT 环境可部署 coturn（见 `deploy/coturn.md`，客户端读 `TQCHAT_TURN` 环境变量）
+
 ## 测试
 
 ```bash
 cd server
 .venv\Scripts\python -m pytest tests/test_reliability.py -q    # 阶段1：单聊可靠性
 .venv\Scripts\python -m pytest tests/test_phase2.py -q         # 阶段2：媒体/群聊/回执聚合
+.venv\Scripts\python tests/test_call_signaling.py              # 阶段3：通话信令端到端
 .venv\Scripts\python tests/test_client_protocol.py             # 客户端协议层
 .venv\Scripts\python tests/test_client_phase2.py               # 客户端阶段2协议层
+.venv\Scripts\python tests/test_client_phase3.py               # 客户端阶段3通话信令层
 ```
 
 ## 目录结构
 
 ```
-server/          FastAPI 服务端（app/ 源码, app/static/admin.html 管理页, tests/ 测试）
-client/          Flet 客户端（main.py 入口, pyproject.toml 打包配置）
-deploy/          docker-compose.yml 生产编排
+server/          FastAPI 服务端（app/ 源码, app/calls.py 通话信令, app/static/admin.html 管理页, tests/ 测试）
+client/          Flet 客户端（main.py 入口, webrtc_ext/ 自建 WebRTC 扩展, pyproject.toml 打包配置）
+deploy/          docker-compose.yml 生产编排, coturn.md TURN 部署文档
 ```
 
 ## 分阶段计划
 
 - ✅ 阶段 1：注册管理/登录/通讯录/单聊文本/可靠性协议/离线补推/断线重连/四档状态
 - ✅ 阶段 2：图片/语音/视频消息、内嵌 Web 管理后台、群聊、前台通知横幅
-- ⏳ 阶段 3：WebRTC 音视频通话（flutter_webrtc 自定义控件 + 自建信令）
-- ⏳ 二期：iOS 安装包；Android 后台常驻通知（前台服务）
+- ✅ 阶段 3：WebRTC 音视频通话（自建 flet 扩展 + flutter_webrtc + 自建信令 + 忙线/超时/掉线处理）
+- ⏳ 二期：iOS 安装包；Android 后台常驻通知（前台服务）；群聊通话

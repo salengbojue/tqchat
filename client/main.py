@@ -14,9 +14,10 @@ from flet_audio_recorder import AudioEncoder, AudioRecorder
 from flet_video import Video, VideoMedia
 
 from api import Api
-from config import load_server_url, save_server_url
+from config import ICE_SERVERS, load_server_url, save_server_url
 from connection import Connection
 from store import Store
+from tqchat_webrtc import WebRTCCall
 
 # 消息状态 → (图标, 颜色, 提示)
 STATUS_ICON = {
@@ -53,6 +54,7 @@ class App:
         self.current_conv: str | None = None
         self.current_title: str = ""
         self.current_is_group: bool = False
+        self.current_peer_id: int | None = None
         self.contacts: list[dict] = []
         self.groups: list[dict] = []
         self._input_field: ft.TextField | None = None
@@ -64,6 +66,14 @@ class App:
         self._record_hint: ft.Text | None = None
         self._playing_key: str | None = None   # 正在播放的语音消息标识
         self._video_ref: Video | None = None
+
+        # 通话状态
+        self.call_state: dict | None = None    # {call_id, role, media, peer_id, peer_name}
+        self.call_ctrl: WebRTCCall | None = None
+        self._call_status: ft.Text | None = None
+        self._call_timer: ft.Text | None = None
+        self._call_timer_task: asyncio.Task | None = None
+        self._call_btns: list[ft.Control] = []
 
         page.title = "TQchat"
         page.theme_mode = ft.ThemeMode.LIGHT
@@ -249,6 +259,7 @@ class App:
         self.current_conv = self.store.conv_key_for(self.api.user_id, peer["id"])
         self.current_title = peer["display_name"]
         self.current_is_group = False
+        self.current_peer_id = peer["id"]
         await self._enter_chat()
 
     async def open_group(self, group: dict):
@@ -283,6 +294,16 @@ class App:
             ft.Text(self.current_title, size=18, weight=ft.FontWeight.BOLD, expand=True),
             self._state_chip,
         ])
+        # 单聊支持通话
+        self._call_btns = []
+        if not self.current_is_group:
+            self._call_btns = [
+                ft.IconButton(ft.Icons.PHONE, tooltip="语音通话", icon_color=ft.Colors.GREEN_600,
+                              on_click=lambda _: self.page.run_task(self.start_call, "audio")),
+                ft.IconButton(ft.Icons.VIDEOCAM, tooltip="视频通话", icon_color=ft.Colors.BLUE_600,
+                              on_click=lambda _: self.page.run_task(self.start_call, "video")),
+            ]
+        title_row.controls[2:2] = self._call_btns
 
         body = ft.Column([
             title_row,
@@ -560,6 +581,7 @@ class App:
         self.conn.on_status = self.on_status
         self.conn.on_ack = self.on_ack
         self.conn.on_conn_state = self.on_conn_state
+        self.conn.on_call = self._on_call_network
         self.conn.start()
 
     def on_message(self, conv_key: str, data: dict):
@@ -596,6 +618,286 @@ class App:
         self._state_chip.value = text
         self._state_chip.color = color
         self.page.update()
+
+    # ---------- 通话（WebRTC） ----------
+    def _on_call_network(self, data: dict):
+        self.page.run_task(self._handle_call_event, data)
+
+    async def start_call(self, media: str, _=None):
+        if self.call_state or not self.conn or self.current_is_group:
+            return
+        call_id = uuid.uuid4().hex
+        self.call_state = {
+            "call_id": call_id, "role": "caller", "state": "outgoing",
+            "media": media, "peer_id": self.current_peer_id, "peer_name": self.current_title,
+        }
+        self._show_call_view()
+        await self.conn.send_call({
+            "type": "call.invite", "call_id": call_id,
+            "target_user_id": self.current_peer_id, "media": media,
+        })
+
+    async def accept_call(self, _=None):
+        if not self.call_state:
+            return
+        cs = self.call_state
+        cs["state"] = "active"
+        if self._call_status:
+            self._call_status.value = "正在接通…"
+        self.page.update()
+        await self.conn.send_call({"type": "call.accept", "call_id": cs["call_id"]})
+        # 被叫先建好 PeerConnection 等对方 offer
+        if self.call_ctrl:
+            try:
+                await self.call_ctrl.start(cs["media"], ICE_SERVERS)
+            except Exception as e:
+                await self._call_teardown(notify=f"初始化失败: {e}")
+
+    async def reject_call(self, _=None):
+        if not self.call_state:
+            return
+        await self.conn.send_call({"type": "call.reject", "call_id": self.call_state["call_id"], "reason": "rejected"})
+        await self._call_teardown()
+
+    async def hangup_call(self, _=None):
+        if not self.call_state:
+            return
+        cs = self.call_state
+        msg_type = "call.hangup" if cs["state"] == "active" else "call.cancel"
+        await self.conn.send_call({"type": msg_type, "call_id": cs["call_id"], "reason": "hangup"})
+        await self._call_teardown()
+
+    async def _handle_call_event(self, data: dict):
+        t = data.get("type")
+
+        # 不在通话中：只关心来电
+        if not self.call_state:
+            if t == "call.incoming":
+                self.call_state = {
+                    "call_id": data["call_id"], "role": "callee", "state": "incoming",
+                    "media": data.get("media", "audio"),
+                    "peer_id": data.get("from_user_id"),
+                    "peer_name": data.get("from_name") or f"用户{data.get('from_user_id')}",
+                }
+                self._show_call_view()
+            elif t in ("call.accepted", "call.hangup"):
+                pass  # 陈旧信令，忽略
+            return
+
+        cs = self.call_state
+        call_id = data.get("call_id")
+        if call_id and call_id != cs["call_id"]:
+            return  # 其他通话的信令
+
+        if t == "call.ringing":
+            if self._call_status:
+                self._call_status.value = "正在等待对方接受…"
+
+        elif t == "call.accepted":
+            # 主叫：对方接受 → 建 WebRTC → 发 offer
+            cs["state"] = "active"
+            if self._call_status:
+                self._call_status.value = "正在接通…"
+            self.page.update()
+            if self.call_ctrl:
+                try:
+                    await self.call_ctrl.start(cs["media"], ICE_SERVERS)
+                    offer = await self.call_ctrl.create_offer()
+                    await self.conn.send_call({"type": "call.sdp", "call_id": cs["call_id"], "sdp": offer})
+                except Exception as e:
+                    await self._call_teardown(notify=f"通话建立失败: {e}")
+
+        elif t == "call.sdp":
+            sdp = data.get("sdp") or {}
+            if self.call_ctrl:
+                try:
+                    if sdp.get("type") == "offer":
+                        # 被叫：setRemote(offer) → answer
+                        await self.call_ctrl.start(cs["media"], ICE_SERVERS)
+                        await self.call_ctrl.set_remote_description("offer", sdp.get("sdp", ""))
+                        answer = await self.call_ctrl.create_answer()
+                        await self.conn.send_call({"type": "call.sdp", "call_id": cs["call_id"], "sdp": answer})
+                        cs["state"] = "active"
+                        if self._call_status:
+                            self._call_status.value = "正在接通…"
+                        self.page.update()
+                    else:
+                        # 主叫：收到 answer
+                        await self.call_ctrl.set_remote_description("answer", sdp.get("sdp", ""))
+                except Exception as e:
+                    await self._call_teardown(notify=f"协商失败: {e}")
+
+        elif t == "call.ice":
+            cand = data.get("candidate") or {}
+            if self.call_ctrl:
+                try:
+                    await self.call_ctrl.add_ice_candidate(
+                        cand.get("candidate"), cand.get("sdp_mid"), cand.get("sdp_mline_index"))
+                except Exception:
+                    pass
+
+        elif t in ("call.rejected", "call.cancelled", "call.hangup", "call.busy"):
+            reasons = {"call.rejected": "对方已拒绝", "call.cancelled": "对方已取消",
+                       "call.hangup": "通话已结束", "call.busy": "对方正忙"}
+            await self._call_teardown(notify=reasons.get(t))
+
+        elif t == "call.error":
+            reason = data.get("reason", "")
+            text = {"offline": "对方不在线", "no_user": "对方不存在"}.get(reason, f"呼叫失败({reason})")
+            await self._call_teardown(notify=text)
+
+    # ---------- 通话视图 ----------
+    def _show_call_view(self):
+        cs = self.call_state
+        media = cs["media"]
+        is_video = media == "video"
+
+        self.call_ctrl = WebRTCCall(
+            show_local=is_video, show_remote=is_video,
+            expand=True,
+        )
+        self.call_ctrl.on_ice_candidate = self._on_ice_candidate
+        self.call_ctrl.on_connection_state = self._on_conn_state
+        self.call_ctrl.on_remote_ready = self._on_remote_ready
+        self.call_ctrl.on_error = self._on_call_error
+
+        # 状态文案
+        if cs["state"] == "outgoing":
+            status = f"正在呼叫 {cs['peer_name']}…"
+        elif cs["state"] == "incoming":
+            status = f"{cs['peer_name']} 邀请你{'视频' if is_video else '语音'}通话"
+        else:
+            status = "正在接通…"
+        self._call_status = ft.Text(status, size=16, color=ft.Colors.WHITE)
+        self._call_timer = ft.Text("", size=14, color=ft.Colors.WHITE_70)
+
+        name_row = ft.Row([
+            ft.Icon(ft.Icons.PERSON_CIRCLE, size=72, color=ft.Colors.WHITE),
+        ], alignment=ft.MainAxisAlignment.CENTER)
+        title = ft.Text(cs["peer_name"], size=24, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)
+
+        # 按钮区
+        self._mute_btn = ft.IconButton(
+            icon=ft.Icons.MIC, icon_color=ft.Colors.WHITE, icon_size=30,
+            bgcolor=ft.Colors.WHITE_24, tooltip="静音", visible=cs["state"] == "active",
+            on_click=lambda _: self.page.run_task(self._toggle_mute),
+        )
+        self._cam_btn = ft.IconButton(
+            icon=ft.Icons.CAMERASWITCH, icon_color=ft.Colors.WHITE, icon_size=30,
+            bgcolor=ft.Colors.WHITE_24, tooltip="切换摄像头", visible=is_video and cs["state"] == "active",
+            on_click=lambda _: self.page.run_task(self._switch_cam),
+        )
+        self._mute_on = False
+
+        if cs["state"] == "incoming":
+            bottom = ft.Row([
+                ft.IconButton(icon=ft.Icons.CALL_END, icon_color=ft.Colors.WHITE, icon_size=32,
+                              bgcolor=ft.Colors.RED_600, tooltip="拒绝", on_click=lambda _: self.page.run_task(self.reject_call)),
+                ft.IconButton(icon=ft.Icons.CALL, icon_color=ft.Colors.WHITE, icon_size=32,
+                              bgcolor=ft.Colors.GREEN_600, tooltip="接听", on_click=lambda _: self.page.run_task(self.accept_call)),
+            ], alignment=ft.MainAxisAlignment.CENTER, spacing=60)
+        else:
+            bottom = ft.Row([
+                self._mute_btn,
+                self._cam_btn,
+                ft.IconButton(icon=ft.Icons.CALL_END, icon_color=ft.Colors.WHITE, icon_size=32,
+                              bgcolor=ft.Colors.RED_600, tooltip="挂断", on_click=lambda _: self.page.run_task(self.hangup_call)),
+            ], alignment=ft.MainAxisAlignment.CENTER, spacing=40)
+
+        top_ui = ft.Container(
+            ft.Column([name_row, title, self._call_status, self._call_timer],
+                      horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=6),
+            padding=pad(vertical=36), alignment=ft.Alignment.TOP_CENTER,
+        )
+        bottom_ui = ft.Container(bottom, padding=pad(vertical=30), alignment=ft.Alignment.BOTTOM_CENTER)
+
+        body = ft.Stack([
+            ft.Container(self.call_ctrl, bgcolor=ft.Colors.BLUE_GREY_900, expand=True),
+            top_ui,
+            bottom_ui,
+        ], expand=True)
+        self.show(body)
+        self._start_timer()
+
+    def _start_timer(self):
+        self._stop_timer()
+        self._call_start_ts = time.time()
+        self._call_timer_task = asyncio.create_task(self._timer_loop())
+
+    def _stop_timer(self):
+        if self._call_timer_task:
+            self._call_timer_task.cancel()
+            self._call_timer_task = None
+
+    async def _timer_loop(self):
+        try:
+            while True:
+                await asyncio.sleep(1)
+                if self.call_state and self.call_state.get("state") == "active" and self._call_timer:
+                    secs = int(time.time() - self._call_start_ts)
+                    self._call_timer.value = f"{secs // 60:02d}:{secs % 60:02d}"
+                    self.page.update()
+        except asyncio.CancelledError:
+            pass
+
+    def _on_ice_candidate(self, e):
+        if self.conn and self.call_state:
+            asyncio.create_task(self.conn.send_call({
+                "type": "call.ice", "call_id": self.call_state["call_id"],
+                "candidate": {"candidate": e.candidate, "sdp_mid": e.sdp_mid, "sdp_mline_index": e.sdp_mline_index},
+            }))
+
+    def _on_conn_state(self, e):
+        if self._call_status and e.state in ("connected", "failed", "disconnected"):
+            text = {"connected": "已连接", "failed": "连接失败", "disconnected": "连接断开"}.get(e.state, "")
+            self._call_status.value = text
+            self.page.update()
+            if e.state in ("failed", "disconnected") and self.call_state:
+                self.page.run_task(self._call_teardown)
+
+    def _on_remote_ready(self, e):
+        if self._call_status:
+            self._call_status.value = "通话中"
+        self.page.update()
+
+    def _on_call_error(self, e):
+        self.page.run_task(self._call_teardown, f"通话错误: {e.message}")
+
+    async def _toggle_mute(self, _=None):
+        if not self.call_ctrl:
+            return
+        self._mute_on = not self._mute_on
+        try:
+            await self.call_ctrl.set_audio_enabled(not self._mute_on)
+            if self._mute_btn:
+                self._mute_btn.icon = ft.Icons.MIC_OFF if self._mute_on else ft.Icons.MIC
+                self._mute_btn.update()
+        except Exception:
+            pass
+
+    async def _switch_cam(self, _=None):
+        if self.call_ctrl:
+            try:
+                await self.call_ctrl.switch_camera()
+            except Exception:
+                pass
+
+    async def _call_teardown(self, notify: str | None = None):
+        self._stop_timer()
+        if self.call_ctrl:
+            try:
+                await self.call_ctrl.dispose()
+            except Exception:
+                pass
+        self.call_ctrl = None
+        self.call_state = None
+        if notify:
+            self.notify("通话", notify[:60])
+        # 返回原视图
+        if self.current_conv:
+            await self._enter_chat()
+        else:
+            self.show(self.contacts_view())
 
     # ---------- 登出/刷新 ----------
     async def do_logout(self, _=None):

@@ -33,3 +33,17 @@ def save_server_url(url: str) -> None:
 
 def ws_url(server: str, token: str) -> str:
     return server.replace("http://", "ws://").replace("https://", "wss://") + f"/ws?token={token}"
+
+
+# ---------- WebRTC 通话 ----------
+# 公共 STUN 用于 NAT 打洞；若部署了 coturn，设置环境变量 TQCHAT_TURN=host:port@user:pass 追加 TURN 中继
+ICE_SERVERS = [{"urls": "stun:stun.l.google.com:19302"}, {"urls": "stun:stun1.l.google.com:19302"}]
+
+_turn = os.getenv("TQCHAT_TURN", "")
+if _turn:
+    try:
+        host_port, user_pass = _turn.split("@", 1)
+        user, cred = user_pass.split(":", 1)
+        ICE_SERVERS.append({"urls": f"turn:{host_port}", "username": user, "credential": cred})
+    except Exception:
+        pass

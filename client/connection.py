@@ -31,6 +31,7 @@ class Connection:
         self.on_status = None
         self.on_ack = None
         self.on_conn_state = None
+        self.on_call = None          # 通话信令（call.* 全量透传）
 
     def start(self):
         self._running = True
@@ -88,6 +89,10 @@ class Connection:
 
     async def _dispatch(self, data: dict):
         t = data.get("type")
+        if t and t.startswith("call."):
+            if self.on_call:
+                self.on_call(data)
+            return
         if t == "msg.new":
             conv_key = data["conv_key"]
             if not self.store.add_incoming(conv_key, data):
@@ -128,5 +133,15 @@ class Connection:
         if up_to and self.ws:
             try:
                 await self.ws.send(json.dumps({"type": "msg.read", "conv_key": conv_key, "up_to_seq": up_to}))
+            except Exception:
+                pass
+
+    # ---------- 通话信令 ----------
+
+    async def send_call(self, payload: dict):
+        """发送 call.* 信令帧。"""
+        if self.ws:
+            try:
+                await self.ws.send(json.dumps(payload))
             except Exception:
                 pass

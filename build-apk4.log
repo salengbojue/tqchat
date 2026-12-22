@@ -1,0 +1,191 @@
+[10:56:52] Run subprocess:                                                     
+           ['C:\\Users\\Administrator.DESKTOP-FFJ2U1R\\flutter\\3.47.9\\bin\\fl
+           utter.bat', '--version', '--no-version-check',                      
+           '--suppress-analytics']                                             
+[10:56:53] Flutter executable:                                                 
+           C:\Users\Administrator.DESKTOP-FFJ2U1R\flutter\3.47.9\bin\flutter.ba
+           t                                                                   
+           Dart executable:                                                    
+           C:\Users\Administrator.DESKTOP-FFJ2U1R\flutter\3.47.9\bin\dart.bat  
+           Configuring Flutter's path to JDK                                   
+           Run subprocess:                                                     
+           ['C:\\Users\\Administrator.DESKTOP-FFJ2U1R\\flutter\\3.47.9\\bin\\fl
+           utter.bat', 'config', '--no-version-check', '--suppress-analytics', 
+           '--jdk-dir=C://Dev//jdk-17']                                        
+[10:56:54] Setting "jdk-dir" value to "C://Dev//jdk-17".                       
+                                                                               
+           You may need to restart any open editors for them to read new       
+           settings.                                                           
+           JDK installed ✅                                                    
+           Android SDK installation found at C:\Dev\android-sdk                
+           Android SDK package "platform-tools" is already installed           
+           Android SDK package "platforms;android-35" is already installed     
+           Android SDK package "build-tools;34.0.0" is already installed       
+           Android SDK installed ✅                                            
+           Excluded from app package by default: .venv (use --include <path> or
+           --no-default-excludes to package them)                              
+           App package exclude list: ['build', '.venv']                        
+           Compile app: True, cleanup app: False, cleanup packages: True       
+           (cleanup removes serious_python's default junk globs plus any       
+           --cleanup-app-files/--cleanup-package-files)                        
+           Run subprocess:                                                     
+           ['C:\\Users\\Administrator.DESKTOP-FFJ2U1R\\flutter\\3.47.9\\bin\\da
+           rt.bat', 'run', '--suppress-analytics', 'serious_python:main',      
+           'package', 'C:\\Python Project\\TQchat\\client', '--platform',      
+           'Android', '--python-version', '3.14', '--arch',                    
+           'arm64-v8a,x86_64,armeabi-v7a', '-r', '-r', '-r', 'C:\\Python       
+           Project\\TQchat\\client\\requirements.txt', '-r', 'flet==1.1.4',    
+           '-r', 'flet-audio==1.1.4', '-r', 'flet-audio-recorder==1.1.4', '-r',
+           'flet-video==1.1.4', '--exclude', 'build', '--exclude', '.venv',    
+           '--compile-app', '--compile-packages', '--cleanup-package-files',   
+           '*.pyc', '--cleanup-packages']                                      
+[10:56:55] Running build hooks...Running build hooks...Running package command 
+           Python 3.14 (CPython 3.14.10, Pyodide 314.0.7)                      
+           Extra PyPi indexes: [https://pypi.flet.dev]                         
+           Created temp directory:                                             
+           C:\Users\ADMINI~1.DES\AppData\Local\Temp\serious_python_tempdf89a9f 
+           Copying Python app from C:\Python Project\TQchat\client to a temp   
+           directory                                                           
+[10:56:56] Compiling Python sources in a temp directory                        
+           Running: C:\Python                                                  
+           Project\TQchat\client\build\flutter\build\build_python_3.14.10\pytho
+           n\python.exe -m compileall -b                                       
+           C:\Users\ADMINI~1.DES\AppData\Local\Temp\serious_python_tempdf89a9f 
+[10:57:02] Configured Android/arm64-v8a platform with sitecustomize.py         
+           Installing [-r, C:\Python Project\TQchat\client\requirements.txt,   
+           flet==1.1.4, flet-audio==1.1.4, flet-audio-recorder==1.1.4,         
+           flet-video==1.1.4] with pip command to C:\Python                    
+           Project\TQchat\client\build\site-packages\arm64-v8a                 
+           Running: C:\Python                                                  
+           Project\TQchat\client\build\flutter\build\build_python_3.14.10\pytho
+           n\python.exe -m pip install --upgrade --disable-pip-version-check   
+           --timeout 30 --retries 3 --no-input --only-binary :all:             
+           --extra-index-url https://pypi.flet.dev --target C:\Python          
+           Project\TQchat\client\build\site-packages\arm64-v8a -r C:\Python    
+           Project\TQchat\client\requirements.txt flet==1.1.4 flet-audio==1.1.4
+           flet-audio-recorder==1.1.4 flet-video==1.1.4                        
+[10:57:33] Copying Flutter packages to C:\Python                               
+           Project\TQchat\client\build\flutter-packages-temp                   
+           Compiling app packages at C:\Python                                 
+           Project\TQchat\client\build\site-packages\arm64-v8a                 
+           Running: C:\Python                                                  
+           Project\TQchat\client\build\flutter\build\build_python_3.14.10\pytho
+           n\python.exe -m compileall -b C:\Python                             
+           Project\TQchat\client\build\site-packages\arm64-v8a                 
+[10:57:38] Cleanup installed packages                                          
+[10:57:39] Configured Android/armeabi-v7a platform with sitecustomize.py       
+           Installing [-r, C:\Python Project\TQchat\client\requirements.txt,   
+           flet==1.1.4, flet-audio==1.1.4, flet-audio-recorder==1.1.4,         
+           flet-video==1.1.4] with pip command to C:\Python                    
+           Project\TQchat\client\build\site-packages\armeabi-v7a               
+           Running: C:\Python                                                  
+           Project\TQchat\client\build\flutter\build\build_python_3.14.10\pytho
+           n\python.exe -m pip install --upgrade --disable-pip-version-check   
+           --timeout 30 --retries 3 --no-input --only-binary :all:             
+           --extra-index-url https://pypi.flet.dev --target C:\Python          
+           Project\TQchat\client\build\site-packages\armeabi-v7a -r C:\Python  
+           Project\TQchat\client\requirements.txt flet==1.1.4 flet-audio==1.1.4
+           flet-audio-recorder==1.1.4 flet-video==1.1.4                        
+[10:58:08] Compiling app packages at C:\Python                                 
+           Project\TQchat\client\build\site-packages\armeabi-v7a               
+           Running: C:\Python                                                  
+           Project\TQchat\client\build\flutter\build\build_python_3.14.10\pytho
+           n\python.exe -m compileall -b C:\Python                             
+           Project\TQchat\client\build\site-packages\armeabi-v7a               
+[10:58:13] Cleanup installed packages                                          
+[10:58:14] Configured Android/x86_64 platform with sitecustomize.py            
+           Installing [-r, C:\Python Project\TQchat\client\requirements.txt,   
+           flet==1.1.4, flet-audio==1.1.4, flet-audio-recorder==1.1.4,         
+           flet-video==1.1.4] with pip command to C:\Python                    
+           Project\TQchat\client\build\site-packages\x86_64                    
+           Running: C:\Python                                                  
+           Project\TQchat\client\build\flutter\build\build_python_3.14.10\pytho
+           n\python.exe -m pip install --upgrade --disable-pip-version-check   
+           --timeout 30 --retries 3 --no-input --only-binary :all:             
+           --extra-index-url https://pypi.flet.dev --target C:\Python          
+           Project\TQchat\client\build\site-packages\x86_64 -r C:\Python       
+           Project\TQchat\client\requirements.txt flet==1.1.4 flet-audio==1.1.4
+           flet-audio-recorder==1.1.4 flet-video==1.1.4                        
+[10:58:43] Compiling app packages at C:\Python                                 
+           Project\TQchat\client\build\site-packages\x86_64                    
+           Running: C:\Python                                                  
+           Project\TQchat\client\build\flutter\build\build_python_3.14.10\pytho
+           n\python.exe -m compileall -b C:\Python                             
+           Project\TQchat\client\build\site-packages\x86_64                    
+[10:58:49] Cleanup installed packages                                          
+           Staging unpacked app to C:\Python                                   
+           Project\TQchat\client\build\python-app                              
+[10:58:50] Deleting temp directory                                             
+           Packaged Python app ✅                                              
+           Found app user extension at C:\Python                               
+           Project\TQchat\client\build\flutter-packages\flet_audio             
+           Found app user extension at C:\Python                               
+           Project\TQchat\client\build\flutter-packages\flet_audio_recorder    
+           Found app user extension at C:\Python                               
+           Project\TQchat\client\build\flutter-packages\flet_video             
+           Found app user extension at C:\Python                               
+           Project\TQchat\client\build\flutter-packages\tqchat_webrtc          
+           Registered app user extensions ✅                                   
+[10:58:51] App icons are up to date ✅                                         
+           Splash screens are up to date ✅                                    
+           Run subprocess:                                                     
+           ['C:\\Users\\Administrator.DESKTOP-FFJ2U1R\\flutter\\3.47.9\\bin\\fl
+           utter.bat', 'build', 'apk', '--target-platform',                    
+           'android-arm64,android-x64,android-arm', '--build-number', '6',     
+           '--build-name', '0.2.0', '--no-version-check',                      
+           '--suppress-analytics']                                             
+[10:58:52] Flutter assets will be downloaded from                              
+           https://storage.flutter-io.cn. Make sure you trust this source!     
+[10:58:54] Running Gradle task 'assembleRelease'...                            
+           Warning: Flutter support for your project's Android Gradle Plugin   
+           version (Android Gradle Plugin version 8.13.2) will soon be dropped.
+           Please upgrade your Android Gradle Plugin version to a version of at
+           least Android Gradle Plugin version 9.0.1 soon.                     
+           Alternatively, use the flag                                         
+           "--android-skip-build-dependency-validation" to bypass this check.  
+                                                                               
+           Potential fix: Your project's AGP version is typically defined in   
+           the plugins block of the `settings.gradle` file (C:\Python          
+           Project\TQchat\client\build\flutter\android/settings.gradle), by a  
+           plugin with the id of com.android.application.                      
+           If you don't see a plugins block, your project was likely created   
+           with an older template version. In this case it is most likely      
+           defined in the top-level build.gradle file (C:\Python               
+           Project\TQchat\client\build\flutter\android/build.gradle) by the    
+           following line in the dependencies block of the buildscript:        
+           "classpath 'com.android.tools.build:gradle:<version>'".             
+                                                                               
+           Gradle build config:                                                
+             minSdkVersion: 24                                                 
+             targetSdkVersion: 36                                              
+             versionCode: 6                                                    
+             versionName: 0.2.0                                                
+[10:58:58] Flutter assets will be downloaded from                              
+           https://storage.flutter-io.cn. Make sure you trust this source!     
+[10:59:39] Font asset "CupertinoIcons.ttf" was tree-shaken, reducing it from   
+           257628 to 209160 bytes (18.8% reduction). Tree-shaking can be       
+           disabled by providing the --no-tree-shake-icons flag when building  
+           your app.                                                           
+           Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it 
+           from 1645184 to 1261080 bytes (23.3% reduction). Tree-shaking can be
+           disabled by providing the --no-tree-shake-icons flag when building  
+           your app.                                                           
+[11:00:56] ע: ĳЩ�����ļ�ʹ�û򸲸����ѹ�ʱ�� API��                                     
+           ע: �й���ϸ��Ϣ, ��ʹ�� -Xlint:deprecation ���±��롣                     
+           ע: ĳЩ�����ļ�ʹ����δ�����򲻰�ȫ�Ĳ�����                                   
+           ע: �й���ϸ��Ϣ, ��ʹ�� -Xlint:unchecked ���±��롣                       
+[11:01:27] Running Gradle task 'assembleRelease'...                            
+           154.5s                                                              
+[11:01:29] √ Built build\app\outputs\flutter-apk\app-release.apk (214.8MB)     
+           Built .apk for Android ✅                                           
+           Output directory: build\apk                                         
+           Copying build output from: C:\Python                                
+           Project\TQchat\client\build\flutter\build\app\outputs\flutter-apk\* 
+           Renamed build output from app-release.apk to tqchat-client.apk.     
+           Renamed build output from app-release.apk.sha1 to                   
+           tqchat-client.apk.sha1.                                             
+           Copied build ✅                                                     
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ Successfully built your .apk for Android! 🥳 Find it in build\apk           │
+│ directory. 📁                                                               │
+└─────────────────────────────────────────────────────────────────────────────┘

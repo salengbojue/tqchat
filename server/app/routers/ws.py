@@ -21,6 +21,9 @@ conv_key 支持单聊 s:{a}:{b} 与群聊 g:{群会话id}。
 状态回执语义：单聊 = 对端确认；群聊 = 全部其他成员确认后聚合推给发送者
 （逐成员回执存 MessageReceipt）。
 
+通话信令（call.* 前缀）：见 app/calls.py 模块注释 —— 服务端纯中继，
+SDP/ICE 在两端之间交换，忙线/超时/掉线由服务端状态机处理。
+
 不丢不重的实现（单一事实来源 = 数据库）：
 - 去重：messages 表 (conversation_id, client_msg_id) 唯一索引；重复发送幂等返回原 ack
 - 有序：seq 由 Conversation.last_seq 在同一事务内递增
@@ -369,6 +372,11 @@ async def websocket_endpoint(ws: WebSocket, token: str = Query(...)):
             if mtype == "ping":
                 await manager.send_json(user.id, {"type": "pong"})
                 continue
+            if mtype and mtype.startswith("call."):
+                from .. import calls
+
+                await calls.handle_call_message(user.id, data)
+                continue
             handler = HANDLERS.get(mtype)
             if not handler:
                 await manager.send_json(user.id, {"type": "error", "code": "unknown_type", "detail": f"未知消息类型 {mtype}"})
@@ -379,6 +387,9 @@ async def websocket_endpoint(ws: WebSocket, token: str = Query(...)):
         pass
     finally:
         watchdog.cancel()
+        from .. import calls
+
+        await calls.cleanup_user_calls(user.id)
         await manager.disconnect(user.id, ws)
         if _kv:
             await _kv.set_offline(user.id)

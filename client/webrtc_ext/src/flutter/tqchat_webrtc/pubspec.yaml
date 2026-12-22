@@ -1,0 +1,17 @@
+name: tqchat_webrtc
+description: TQchat WebRTC call control for Flet
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: '>=3.2.3 <4.0.0'
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  flutter_webrtc: 1.8.0
+
+  flet:
+    path: ../../../../../../../packages/flet

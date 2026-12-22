@@ -1,0 +1,6 @@
+Metadata-Version: 2.4
+Name: tqchat-webrtc
+Version: 0.1.0
+Summary: TQchat WebRTC call extension for Flet (flutter_webrtc bridge)
+Requires-Python: >=3.10
+Requires-Dist: flet>=1.0
