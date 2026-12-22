@@ -35,7 +35,7 @@ foregroundServiceType = "dataSync"
 # connectivity_plus 7.3+ 用了 iOS 26 SDK 的 NWPath.isUltraConstrained，
 # 在 Xcode 16（macos-15 runner）上编译失败，钉回 7.2.x
 [tool.flet.flutter.pubspec.dependency_overrides]
-connectivity_plus = "7.2.1"
+connectivity_plus = "7.2.0"
 
 [tool.flet.android.feature]
 android.hardware.camera = false
