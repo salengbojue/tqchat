@@ -29,3 +29,4 @@ build-apk.log
 .dart_tool/
 pubspec.lock
 build-apk*.log
+.workbuddy/
