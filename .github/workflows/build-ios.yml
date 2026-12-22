@@ -70,11 +70,17 @@ jobs:
           echo "=== build dir (depth 4) ==="
           find build -maxdepth 4 -type d | head -40
           ARCHIVE=$(find build -maxdepth 8 -name "*.xcarchive" | head -1)
-          [ -z "$ARCHIVE" ] && { echo "No .xcarchive found under client/build"; exit 1; }
+          if [ -z "$ARCHIVE" ]; then
+            echo "No .xcarchive found under client/build"; exit 1
+          fi
           echo "archive: $ARCHIVE"
-          APP=$(find "$ARCHIVE/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
-          [ -z "$APP" ] && APP=$(find "$ARCHIVE" -name "*.app" -path "*Applications*" | head -1)
-          [ -z "$APP" ] && { echo "No .app in archive: $ARCHIVE"; find "$ARCHIVE" -maxdepth 4 | head -30; exit 1; }
+          APP=$(find "$ARCHIVE/Products/Applications" -maxdepth 1 -name "*.app" 2>/dev/null | head -1)
+          if [ -z "$APP" ]; then
+            APP=$(find "$ARCHIVE" -name "*.app" -path "*Applications*" | head -1)
+          fi
+          if [ -z "$APP" ]; then
+            echo "No .app in archive: $ARCHIVE"; find "$ARCHIVE" -maxdepth 4 | head -30; exit 1
+          fi
           echo "app: $APP"
           rm -rf Payload
           mkdir Payload
