@@ -1,0 +1,80 @@
+name: Build iOS IPA
+
+# 无 Apple 签名的 iOS 构建产出 unsigned .ipa：
+# - 可用 Sideloadly / AltStore 用个人 Apple ID 重签后安装
+# - 或用 TrollStore（iOS 14~16.6.1 / 17.0）直接安装
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "server/**"
+      - "deploy/**"
+      - "**.md"
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install flet CLI
+        run: pip install "flet==1.1.4"
+
+      # 本地扩展 wheel 不入库，CI 从源码现构建
+      - name: Build extension wheels
+        run: |
+          pip install setuptools wheel
+          pip wheel client/webrtc_ext client/notify_ext --no-deps --no-build-isolation -w dist-ci
+
+      - name: Point requirements at CI-built wheels
+        run: |
+          cd client
+          python - <<'PY'
+          import re, pathlib
+          p = pathlib.Path("requirements.txt")
+          out = []
+          for line in p.read_text(encoding="utf-8").splitlines():
+              m = re.match(r"file:///C:/Dev/TQchat/client/(webrtc_ext|notify_ext)/dist/(.+\.whl)\s*$", line)
+              out.append(f"file://{pathlib.Path.cwd()}/../dist-ci/{m.group(2)}" if m else line)
+          p.write_text("\n".join(out) + "\n", encoding="utf-8")
+          PY
+          cat requirements.txt
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: stable
+          cache: true
+
+      - name: Build iOS archive (unsigned)
+        run: flet build ipa --skip-flutter-doctor --yes --build-number 1
+        working-directory: client
+
+      - name: Package .xcarchive into unsigned .ipa
+        run: |
+          cd client
+          ARCHIVE=$(find build -maxdepth 5 -name "*.xcarchive" | head -1)
+          [ -z "$ARCHIVE" ] && { echo "No .xcarchive found under client/build"; exit 1; }
+          echo "archive: $ARCHIVE"
+          APP=$(find "$ARCHIVE/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
+          [ -z "$APP" ] && { echo "No .app in archive"; exit 1; }
+          echo "app: $APP"
+          rm -rf Payload
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry tqchat-ios-unsigned.ipa Payload
+          mkdir -p build/ipa
+          mv tqchat-ios-unsigned.ipa build/ipa/
+          ls -lh build/ipa/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tqchat-ios-ipa
+          path: client/build/ipa/tqchat-ios-unsigned.ipa
+          retention-days: 30

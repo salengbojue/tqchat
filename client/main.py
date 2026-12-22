@@ -17,6 +17,7 @@ from api import Api
 from config import ICE_SERVERS, load_server_url, save_server_url
 from connection import Connection
 from store import Store
+from tqchat_notify import TqNotify
 from tqchat_webrtc import WebRTCCall
 
 # 消息状态 → (图标, 颜色, 提示)
@@ -84,6 +85,13 @@ class App:
         self._audio = Audio()
         page.overlay.extend([self._picker, self._recorder, self._audio])
 
+        # 通知与保活服务控件
+        self._notifier = TqNotify()
+        self._notifier.on_notification_tap = self._on_notification_tap
+        page.overlay.append(self._notifier)
+        self._app_visible = True
+        page.on_app_lifecycle_state_change = self._on_app_lifecycle
+
     def show(self, body: ft.Control):
         self.page.controls = [body]
         self.page.update()
@@ -120,6 +128,7 @@ class App:
                 self.page.update()
                 return
             self.start_connection()
+            await self._setup_notifications()
             await self.refresh_and_rebuild()
 
         password.on_submit = lambda _: self.page.run_task(do_login)
@@ -595,10 +604,55 @@ class App:
             sender = self._sender_name(data.get("sender_id", 0))
             preview = data.get("content") or MEDIA_PREVIEW.get(data.get("msg_type", "text"), "[消息]")
             where = self.store.groups.get(conv_key, {}).get("name", sender)
-            self.notify(f"{where} · {sender}", preview[:40])
+            if self._app_visible:
+                # app 在前台：应用内横幅
+                self.notify(f"{where} · {sender}", preview[:40])
+            else:
+                # app 在后台/熄屏：系统通知栏
+                asyncio.create_task(self._system_notify(f"{where} · {sender}", preview[:60], conv_key))
             # 通讯录页刷新角标
             if self._msg_list is None:
                 self.show(self.contacts_view())
+
+    # ---------- 通知与保活 ----------
+    async def _setup_notifications(self):
+        """登录后：初始化通知渠道、申请权限、启动前台保活服务。"""
+        try:
+            await self._notifier.init()
+            granted = await self._notifier.request_permission()
+            if not granted:
+                print("[notify] notification permission not granted")
+            await self._notifier.start_keepalive("TQchat", "连接保持中，消息及时送达")
+        except Exception as e:
+            print("[notify] setup failed:", e)
+
+    def _on_app_lifecycle(self, e: ft.AppLifecycleStateChangeEvent):
+        self._app_visible = e.state in (ft.AppLifecycleState.SHOW, ft.AppLifecycleState.RESUME)
+
+    async def _system_notify(self, title: str, body: str, conv_key: str):
+        try:
+            await self._notifier.show_message(title, body, payload=conv_key)
+        except Exception as e:
+            print("[notify] show failed:", e)
+
+    async def _on_notification_tap(self, e):
+        payload = getattr(e, "payload", "") or ""
+        if payload:
+            await self._open_conv_by_key(payload)
+        elif self._msg_list is None:
+            self.show(self.contacts_view())
+
+    async def _open_conv_by_key(self, conv_key: str):
+        for g in self.groups:
+            if g["conv_key"] == conv_key:
+                await self.open_group(g)
+                return
+        for u in self.contacts:
+            if u["id"] != self.api.user_id and conv_key == self.store.conv_key_for(self.api.user_id, u["id"]):
+                await self.open_chat(u)
+                return
+        if self._msg_list is None:
+            self.show(self.contacts_view())
 
     def on_ack(self, msg: dict):
         if self.current_conv:
@@ -679,6 +733,12 @@ class App:
                     "peer_id": data.get("from_user_id"),
                     "peer_name": data.get("from_name") or f"用户{data.get('from_user_id')}",
                 }
+                # app 在后台：发系统来电通知（点击唤起 app 显示来电界面）
+                if not self._app_visible:
+                    asyncio.create_task(self._system_notify(
+                        f"{self.call_state['peer_name']} 来电",
+                        "语音/视频通话邀请，点击接听", "",
+                    ))
                 self._show_call_view()
             elif t in ("call.accepted", "call.hangup"):
                 pass  # 陈旧信令，忽略
@@ -904,6 +964,10 @@ class App:
         if self.conn:
             await self.conn.stop()
             self.conn = None
+        try:
+            await self._notifier.stop_keepalive()
+        except Exception:
+            pass
         await self.api.logout()
         self.store = Store()
         self.show(self.login_view())

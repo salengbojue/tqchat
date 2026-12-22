@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tqchat-notify"
+version = "0.1.0"
+description = "TQchat notification & keep-alive extension for Flet (flutter_local_notifications + flutter_foreground_task bridge)"
+requires-python = ">=3.10"
+dependencies = ["flet>=1.0"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+packages = ["tqchat_notify", "flutter"]
+
+# flutter/ 目录会装到 site-packages 根，flet build 扫描后注册为 Flutter 扩展
+[tool.setuptools.package-data]
+flutter = [
+    "tqchat_notify/pubspec.yaml",
+    "tqchat_notify/lib/*.dart",
+    "tqchat_notify/lib/src/*.dart",
+]

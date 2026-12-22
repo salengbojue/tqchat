@@ -21,3 +21,11 @@ build/
 # 环境变量
 .env
 build-apk.log
+
+# 扩展 wheel 与本地构建产物（CI 从源码现构建）
+*/dist/
+*.egg-info/
+*.whl
+.dart_tool/
+pubspec.lock
+build-apk*.log

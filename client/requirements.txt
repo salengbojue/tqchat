@@ -7,3 +7,6 @@ websockets>=12.0
 
 # 本地 WebRTC 扩展（wheel 内含 flutter/ 目录，打包步骤自动注册为 Flet 扩展）
 file:///C:/Dev/TQchat/client/webrtc_ext/dist/tqchat_webrtc-0.1.0-py3-none-any.whl
+
+# 本地通知/保活扩展（flutter_local_notifications + flutter_foreground_task 桥接）
+file:///C:/Dev/TQchat/client/notify_ext/dist/tqchat_notify-0.1.0-py3-none-any.whl

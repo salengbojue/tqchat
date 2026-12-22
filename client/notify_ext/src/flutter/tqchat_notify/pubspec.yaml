@@ -1,0 +1,18 @@
+name: tqchat_notify
+description: TQchat notification & keep-alive extension for Flet
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: '>=3.2.3 <4.0.0'
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  flutter_local_notifications: ^19.4.0
+  flutter_foreground_task: ^11.0.3
+
+  flet:
+    path: ../../../../../../../packages/flet
