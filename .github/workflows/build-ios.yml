@@ -53,8 +53,16 @@ jobs:
           cache: true
 
       - name: Build iOS archive (unsigned)
-        run: flet build ipa --skip-flutter-doctor --yes --build-number 1
+        run: flet build ipa --skip-flutter-doctor --yes --build-number 1 2>&1 | tee flet-build.log
         working-directory: client
+
+      - name: Upload build log (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flet-build-log
+          path: client/flet-build.log
+          if-no-files-found: ignore
 
       - name: Package .xcarchive into unsigned .ipa
         run: |
