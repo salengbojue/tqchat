@@ -53,39 +53,8 @@ jobs:
           cache: true
 
       - name: Build iOS archive (unsigned)
-        run: flet build ipa --skip-flutter-doctor --yes --build-number 1 2>&1 | tee flet-build.log
+        run: set -o pipefail; flet build ipa --skip-flutter-doctor --yes --build-number 1 2>&1 | tee flet-build.log
         working-directory: client
-
-      - name: Collect diagnostics
-        if: failure()
-        run: |
-          cd client
-          {
-            echo "=== flet-build.log tail ==="
-            tail -120 flet-build.log 2>/dev/null
-            echo
-            echo "=== build dirs ==="
-            find build -maxdepth 6 | head -80
-            echo
-            echo "=== xcarchive/ipa search ==="
-            find build -name "*.xcarchive" -o -name "*.ipa"
-          } > diag.log 2>&1 || true
-          cat diag.log
-
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: ios-diag
-          path: client/diag.log
-          if-no-files-found: ignore
-
-      - name: Upload build log (on failure)
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: flet-build-log
-          path: client/flet-build.log
-          if-no-files-found: ignore
 
       - name: Package .xcarchive into unsigned .ipa
         run: |
@@ -112,6 +81,31 @@ jobs:
           mkdir -p build/ipa
           mv tqchat-ios-unsigned.ipa build/ipa/
           ls -lh build/ipa/
+
+      - name: Collect diagnostics
+        if: failure()
+        run: |
+          cd client
+          {
+            echo "=== flet-build.log tail ==="
+            tail -150 flet-build.log 2>/dev/null
+            echo
+            echo "=== build dirs ==="
+            find build -maxdepth 6 | head -80
+            echo
+            echo "=== xcarchive/ipa search ==="
+            find build -name "*.xcarchive" -o -name "*.ipa"
+          } > diag.log 2>&1 || true
+          cat diag.log
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ios-diag
+          path: |
+            client/diag.log
+            client/flet-build.log
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:
