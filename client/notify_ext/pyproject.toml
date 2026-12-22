@@ -20,3 +20,4 @@ flutter = [
     "tqchat_notify/lib/*.dart",
     "tqchat_notify/lib/src/*.dart",
 ]
+tqchat_notify = ["flet-extension.toml"]

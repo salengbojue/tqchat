@@ -1,0 +1,6 @@
+# flutter_local_notifications 需要 Java 8+ API（desugaring）才能在 Android 构建
+[android.compile_options]
+isCoreLibraryDesugaringEnabled = "true"
+
+[android]
+gradle_dependencies = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
