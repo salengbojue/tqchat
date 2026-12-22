@@ -32,3 +32,8 @@ PORT = int(os.getenv("TQCHAT_PORT", "8000"))
 MAX_MESSAGE_LEN = 4096
 SYNC_BATCH_SIZE = 200          # 离线补推单批条数
 HEARTBEAT_TIMEOUT = 60         # 心跳超时(秒)，超时踢连接
+
+# ---- 媒体 ----
+MEDIA_DIR = Path(os.getenv("TQCHAT_MEDIA_DIR", BASE_DIR / "media"))
+MAX_MEDIA_SIZE = 50 * 1024 * 1024  # 单文件上限 50MB
+ALLOWED_MEDIA_MIME_PREFIXES = ("image/", "audio/", "video/")

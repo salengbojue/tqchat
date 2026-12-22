@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TQchat 管理后台</title>
+<style>
+  :root { --blue:#3b82f6; --bg:#f5f7fa; --border:#e2e8f0; --danger:#ef4444; --ok:#22c55e; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:"Microsoft YaHei",system-ui,sans-serif; background:var(--bg); color:#1e293b; }
+  .wrap { max-width:860px; margin:32px auto; padding:0 16px; }
+  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+  h1 { font-size:20px; }
+  .card { background:#fff; border:1px solid var(--border); border-radius:10px; padding:20px; margin-bottom:20px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  input, select { padding:8px 10px; border:1px solid var(--border); border-radius:6px; font-size:14px; }
+  button { padding:8px 14px; border:none; border-radius:6px; background:var(--blue); color:#fff; font-size:14px; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--blue); border:1px solid var(--blue); }
+  button.danger { background:var(--danger); }
+  button.ok { background:var(--ok); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { padding:8px 10px; border-bottom:1px solid var(--border); text-align:left; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
+  .on { background:var(--ok); } .off { background:#94a3b8; }
+  .msg { font-size:13px; margin-top:8px; min-height:16px; }
+  .msg.err { color:var(--danger); } .msg.ok { color:var(--ok); }
+  #login-card { max-width:360px; margin:80px auto; }
+  .badge { font-size:12px; padding:2px 8px; border-radius:10px; background:#eff6ff; color:var(--blue); }
+</style>
+</head>
+<body>
+<div class="wrap" id="login-card" style="display:none">
+  <div class="card">
+    <h1>TQchat 管理登录</h1><br>
+    <div class="row"><input id="l-user" placeholder="管理员用户名" style="flex:1"></div><br>
+    <div class="row"><input id="l-pass" type="password" placeholder="密码" style="flex:1"></div><br>
+    <button onclick="doLogin()">登 录</button>
+    <div class="msg" id="l-msg"></div>
+  </div>
+</div>
+
+<div id="panel" style="display:none">
+  <div class="wrap">
+    <header>
+      <h1>TQchat 管理后台</h1>
+      <button class="ghost" onclick="logout()">退出</button>
+    </header>
+
+    <div class="card">
+      <h3 style="margin-bottom:12px">创建用户</h3>
+      <div class="row">
+        <input id="c-user" placeholder="用户名（登录用）">
+        <input id="c-name" placeholder="显示名称">
+        <input id="c-pass" placeholder="初始密码">
+        <select id="c-role"><option value="user">普通用户</option><option value="admin">管理员</option></select>
+        <button onclick="createUser()">创建</button>
+      </div>
+      <div class="msg" id="c-msg"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:12px">用户列表</h3>
+      <table>
+        <thead><tr><th>ID</th><th>用户名</th><th>显示名</th><th>角色</th><th>状态</th><th style="width:230px">操作</th></tr></thead>
+        <tbody id="user-rows"></tbody>
+      </table>
+      <div class="msg" id="u-msg"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const BASE = location.origin;
+let TOKEN = localStorage.getItem("tqchat_admin_token") || "";
+
+function h(msg, cls) { return `<span class="msg ${cls||''}">${msg}</span>`; }
+async function api(path, opts = {}) {
+  const r = await fetch(BASE + path, {
+    ...opts,
+    headers: { "Content-Type": "application/json", ...(TOKEN ? { Authorization: "Bearer " + TOKEN } : {}), ...(opts.headers||{}) },
+  });
+  if (r.status === 401) { showLogin(); throw new Error("未登录或登录过期"); }
+  if (!r.ok) { const e = await r.json().catch(()=>({detail:r.statusText})); throw new Error(e.detail || r.statusText); }
+  return r.json();
+}
+
+function showLogin() {
+  TOKEN = ""; localStorage.removeItem("tqchat_admin_token");
+  document.getElementById("panel").style.display = "none";
+  document.getElementById("login-card").style.display = "block";
+}
+function showPanel() {
+  document.getElementById("login-card").style.display = "none";
+  document.getElementById("panel").style.display = "block";
+  loadUsers();
+}
+
+async function doLogin() {
+  const m = document.getElementById("l-msg");
+  m.textContent = "";
+  try {
+    const d = await api("/auth/login", { method:"POST", body: JSON.stringify({
+      username: document.getElementById("l-user").value.trim(),
+      password: document.getElementById("l-pass").value,
+    })});
+    if (d.role !== "admin") throw new Error("该账号不是管理员");
+    TOKEN = d.access_token; localStorage.setItem("tqchat_admin_token", TOKEN);
+    showPanel();
+  } catch (e) { m.textContent = "登录失败：" + e.message; m.className = "msg err"; }
+}
+function logout() { showLogin(); }
+
+async function loadUsers() {
+  try {
+    const users = await api("/admin/users");
+    const contacts = await api("/users/contacts");
+    const onlineIds = new Set(contacts.map(u => u.id));
+    const rows = users.map(u => `
+      <tr>
+        <td>${u.id}</td>
+        <td>${esc(u.username)}</td>
+        <td>${esc(u.display_name)}</td>
+        <td>${u.role === "admin" ? '<span class="badge">管理员</span>' : "用户"}</td>
+        <td><span class="dot ${u.disabled ? "off" : (onlineIds.has(u.id) ? "on" : "off")}"></span>
+            ${u.disabled ? "已禁用" : (onlineIds.has(u.id) ? "在线" : "离线")}</td>
+        <td>
+          <button class="ghost" onclick="resetPwd(${u.id})">重置密码</button>
+          <button class="${u.disabled ? "ok" : "danger"}" onclick="setDisabled(${u.id}, ${!u.disabled})">
+            ${u.disabled ? "启用" : "禁用"}</button>
+        </td>
+      </tr>`).join("");
+    document.getElementById("user-rows").innerHTML = rows;
+  } catch (e) { document.getElementById("u-msg").textContent = e.message; }
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+async function createUser() {
+  const m = document.getElementById("c-msg");
+  try {
+    await api("/admin/users", { method:"POST", body: JSON.stringify({
+      username: document.getElementById("c-user").value.trim(),
+      display_name: document.getElementById("c-name").value.trim(),
+      password: document.getElementById("c-pass").value,
+      role: document.getElementById("c-role").value,
+    })});
+    m.textContent = "✅ 创建成功"; m.className = "msg ok";
+    ["c-user","c-name","c-pass"].forEach(id => document.getElementById(id).value = "");
+    loadUsers();
+  } catch (e) { m.textContent = "❌ " + e.message; m.className = "msg err"; }
+}
+
+async function resetPwd(id) {
+  const pwd = prompt("输入新密码（至少 6 位）");
+  if (!pwd) return;
+  try { await api(`/admin/users/${id}/reset-password`, { method:"POST", body: JSON.stringify({ password: pwd }) }); alert("已重置"); }
+  catch (e) { alert("失败：" + e.message); }
+}
+
+async function setDisabled(id, disabled) {
+  try { await api(`/admin/users/${id}/disabled`, { method:"POST", body: JSON.stringify({ disabled }) }); loadUsers(); }
+  catch (e) { alert("失败：" + e.message); }
+}
+
+if (TOKEN) { api("/auth/me").then(u => u.role === "admin" ? showPanel() : showLogin()).catch(() => {}); }
+else showLogin();
+</script>
+</body>
+</html>

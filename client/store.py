@@ -20,33 +20,46 @@ def save_last_seq(data: dict[str, int]) -> None:
         pass
 
 
+def media_fields(src: dict) -> dict:
+    return {
+        "media_id": src.get("media_id"),
+        "media_url": src.get("media_url"),
+        "media_mime": src.get("media_mime"),
+        "media_size": src.get("media_size"),
+        "media_duration_ms": src.get("media_duration_ms"),
+        "media_filename": src.get("media_filename"),
+    }
+
+
 class Store:
-    """按会话组织消息。每条: dict(msg_id, seq, sender_id, content, client_msg_id, ts, status)"""
+    """按会话组织消息。每条: dict(msg_id, seq, sender_id, content, client_msg_id, ts, status, msg_type, media…)"""
 
     def __init__(self) -> None:
         self.convs: dict[str, list[dict]] = {}
         self.unread: dict[str, int] = {}
+        self.groups: dict[str, dict] = {}  # conv_key -> {name, member_ids, owner_id}
         self.last_seq: dict[str, int] = _load_last_seq()
 
     def conv_key_for(self, my_id: int, peer_id: int) -> str:
         lo, hi = sorted((my_id, peer_id))
         return f"s:{lo}:{hi}"
 
-    def peer_of(self, conv_key: str) -> int:
-        lo, hi = conv_key.split(":")[1:3]
-        return int(hi)  # peer 可能是较大或较小者，调用方按需判断
-
     def messages(self, conv_key: str) -> list[dict]:
         return self.convs.setdefault(conv_key, [])
 
-    def add_outgoing(self, conv_key: str, client_msg_id: str, content: str) -> dict:
+    def is_group(self, conv_key: str) -> bool:
+        return conv_key.startswith("g:")
+
+    def add_outgoing(self, conv_key: str, client_msg_id: str, content: str,
+                     msg_type: str = "text", media: dict | None = None) -> dict:
         msg = {"msg_id": None, "seq": None, "sender_id": -1, "content": content,
-               "client_msg_id": client_msg_id, "ts": int(time.time()), "status": "sending"}
+               "client_msg_id": client_msg_id, "ts": int(time.time()), "status": "sending",
+               "msg_type": msg_type, **media_fields(media or {})}
         self.messages(conv_key).append(msg)
         return msg
 
     def add_incoming(self, conv_key: str, data: dict) -> bool:
-        """返回是否为重复消息（按 msg_id / seq 判定）。"""
+        """返回是否为重复消息（按 msg_id 判定）。"""
         msgs = self.messages(conv_key)
         if any(m["msg_id"] == data["msg_id"] for m in msgs):
             return True
@@ -54,6 +67,8 @@ class Store:
             "msg_id": data["msg_id"], "seq": data["seq"], "sender_id": data["sender_id"],
             "content": data["content"], "client_msg_id": data["client_msg_id"],
             "ts": data["created_ts"], "status": "received",
+            "msg_type": data.get("msg_type", "text"),
+            **media_fields(data),
         })
         self.last_seq[conv_key] = max(self.last_seq.get(conv_key, 0), data["seq"])
         save_last_seq(self.last_seq)
@@ -83,7 +98,9 @@ class Store:
             msgs.insert(0, {
                 "msg_id": it["msg_id"], "seq": it["seq"], "sender_id": it["sender_id"],
                 "content": it["content"], "client_msg_id": it["client_msg_id"],
-                "ts": it["created_ts"], "status": "read" if it["read"] else ("delivered" if it["delivered"] else "sent"),
+                "ts": it["created_ts"], "msg_type": it.get("msg_type", "text"),
+                "status": "read" if it["read"] else ("delivered" if it["delivered"] else "sent"),
+                **media_fields(it),
             })
             self.last_seq[conv_key] = max(self.last_seq.get(conv_key, 0), it["seq"])
         save_last_seq(self.last_seq)

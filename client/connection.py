@@ -114,6 +114,15 @@ class Connection:
         }))
         return client_msg_id
 
+    async def send_media(self, conv_key: str, msg_type: str, media_id: int,
+                         content: str = "", client_msg_id: str | None = None) -> str:
+        client_msg_id = client_msg_id or uuid.uuid4().hex
+        await self.ws.send(json.dumps({
+            "type": "msg.send", "client_msg_id": client_msg_id,
+            "conv_key": conv_key, "content": content, "msg_type": msg_type, "media_id": media_id,
+        }))
+        return client_msg_id
+
     async def mark_read(self, conv_key: str):
         up_to = self.store.last_seq.get(conv_key, 0)
         if up_to and self.ws:

@@ -59,3 +59,29 @@ class MessageOut(BaseModel):
     created_ts: int
     delivered: bool
     read: bool
+    media_id: int | None = None
+    media_url: str | None = None      # /media/{id}，下载需带 token
+    media_mime: str | None = None
+    media_size: int | None = None
+    media_duration_ms: int | None = None
+    media_filename: str | None = None
+
+
+class MediaOut(BaseModel):
+    media_id: int
+    url: str
+    mime: str
+    size: int
+    duration_ms: int
+
+
+class GroupCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    member_ids: list[int] = Field(min_length=1)
+
+
+class GroupOut(BaseModel):
+    conv_key: str
+    name: str
+    owner_id: int
+    member_ids: list[int]

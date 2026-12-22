@@ -32,15 +32,58 @@ class User(Base):
 
 
 class Conversation(Base):
-    """1对1 会话。conv_key = 两个用户 id 升序拼接，保证会话唯一。"""
+    """会话（单聊/群聊）。conv_key：单聊 = s:{小id}:{大id}；群聊 = g:{群会话id}。"""
     __tablename__ = "conversations"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     conv_key: Mapped[str] = mapped_column(String(64), unique=True, index=True)
-    user_a_id: Mapped[int] = mapped_column(Integer, index=True)  # 较小 id
-    user_b_id: Mapped[int] = mapped_column(Integer, index=True)  # 较大 id
-    type: Mapped[str] = mapped_column(String(16), default="single")
+    user_a_id: Mapped[int] = mapped_column(Integer, index=True, default=0)  # 单聊：较小 id；群聊：0
+    user_b_id: Mapped[int] = mapped_column(Integer, index=True, default=0)  # 单聊：较大 id；群聊：0
+    type: Mapped[str] = mapped_column(String(16), default="single")  # single / group
+    name: Mapped[str] = mapped_column(String(64), default="")        # 群聊名称
+    owner_id: Mapped[int] = mapped_column(Integer, default=0)        # 群主
     last_seq: Mapped[int] = mapped_column(BigInteger, default=0)  # 会话内最大 seq，发消息时原子+1
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class GroupMember(Base):
+    """群成员。"""
+    __tablename__ = "group_members"
+    __table_args__ = (
+        UniqueConstraint("conversation_id", "user_id", name="uq_group_member"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    conversation_id: Mapped[int] = mapped_column(Integer, ForeignKey("conversations.id"), index=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MessageReceipt(Base):
+    """群聊消息的逐成员回执（单聊直接用 Message.delivered_at/read_at）。"""
+    __tablename__ = "message_receipts"
+    __table_args__ = (
+        UniqueConstraint("message_id", "user_id", name="uq_receipt"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    message_id: Mapped[int] = mapped_column(Integer, ForeignKey("messages.id"), index=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Media(Base):
+    """媒体文件（图片/语音/视频）。磁盘存储，元数据入库。"""
+    __tablename__ = "media"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    filename: Mapped[str] = mapped_column(String(256))   # 原始文件名
+    mime: Mapped[str] = mapped_column(String(128))
+    size: Mapped[int] = mapped_column(BigInteger, default=0)
+    path: Mapped[str] = mapped_column(String(512))       # 相对 MEDIA_DIR
+    uploader_id: Mapped[int] = mapped_column(Integer, index=True)
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)  # 语音/视频时长(毫秒)，客户端上报
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -55,8 +98,9 @@ class Message(Base):
     seq: Mapped[int] = mapped_column(BigInteger, index=True)
     client_msg_id: Mapped[str] = mapped_column(String(64))  # 客户端 UUID，去重键
     sender_id: Mapped[int] = mapped_column(Integer, index=True)
-    msg_type: Mapped[str] = mapped_column(String(16), default="text")  # 二期: image/voice/video
-    content: Mapped[str] = mapped_column(Text)
+    msg_type: Mapped[str] = mapped_column(String(16), default="text")  # text/image/voice/video
+    content: Mapped[str] = mapped_column(Text, default="")  # 文本内容或媒体说明
+    media_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("media.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

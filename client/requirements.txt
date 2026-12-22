@@ -1,3 +1,6 @@
 flet>=1.0
+flet-audio
+flet-audio-recorder
+flet-video
 httpx>=0.27
 websockets>=12.0

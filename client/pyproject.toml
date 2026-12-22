@@ -1,6 +1,6 @@
 [project]
 name = "tqchat-client"
-version = "0.1.0"
+version = "0.2.0"
 description = "TQchat 即时通讯客户端（Flet）"
 requires-python = ">=3.10"
 
@@ -9,12 +9,15 @@ org = "com.tqchat"
 product = "TQchat"
 company = "TQchat"
 
+# 媒体插件包（Audio 播放 / 录音 / 视频播放）
+[tool.flet.dependencies]
+packages = ["flet-audio", "flet-audio-recorder", "flet-video"]
+
 # Android 打包配置
 [tool.flet.android]
 # 长连接与本地通知所需权限
-permissions = ["INTERNET", "ACCESS_NETWORK_STATE", "POST_NOTIFICATIONS", "FOREGROUND_SERVICE", "RECORD_AUDIO", "CAMERA"]
+permissions = ["INTERNET", "ACCESS_NETWORK_STATE", "POST_NOTIFICATIONS", "FOREGROUND_SERVICE", "RECORD_AUDIO"]
 
 [tool.flet.android.feature]
-# 二期通话需要
 android.hardware.camera = false
-android.hardware.microphone = false
+android.hardware.microphone = true
