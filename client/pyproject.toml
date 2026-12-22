@@ -15,8 +15,17 @@ packages = ["flet-audio", "flet-audio-recorder", "flet-video"]
 
 # Android 打包配置
 [tool.flet.android]
-# 长连接与本地通知/前台保活服务所需权限
-permissions = ["INTERNET", "ACCESS_NETWORK_STATE", "POST_NOTIFICATIONS", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "WAKE_LOCK", "RECORD_AUDIO"]
+# permissions 只接受跨平台包名（location/camera 等），
+# 裸 Android 权限须用 [tool.flet.android.permission] 表逐条声明
+
+[tool.flet.android.permission]
+"android.permission.INTERNET" = true
+"android.permission.ACCESS_NETWORK_STATE" = true
+"android.permission.POST_NOTIFICATIONS" = true
+"android.permission.FOREGROUND_SERVICE" = true
+"android.permission.FOREGROUND_SERVICE_DATA_SYNC" = true
+"android.permission.WAKE_LOCK" = true
+"android.permission.RECORD_AUDIO" = true
 
 # flutter_foreground_task 的前台服务（dataSync 类型，保活 WebSocket 长连接）
 [tool.flet.android.service."com.pravera.flutter_foreground_task.service.ForegroundService"]
